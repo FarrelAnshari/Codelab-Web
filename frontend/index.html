@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Katalog Perpustakaan — REST API Integration</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./style.css">
+  <script src="./app.js" defer></script>
+</head>
+<body>
+  <a href="#main-content" class="skip-link">Lewati ke konten utama</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <div class="brand-group">
+        <h1>Katalog Perpustakaan</h1>
+        <p class="subtitle">Integrasi REST API Laravel dengan JavaScript murni</p>
+      </div>
+      <div class="session-controls">
+        <span id="auth-status-badge" class="session-badge" data-state="guest">Belum login</span>
+        <button type="button" id="logout-btn" class="btn-ghost" hidden>Keluar</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content" class="container layout" tabindex="-1">
+    <div class="sidebar-stack">
+      <section class="card" aria-labelledby="auth-heading">
+        <h2 id="auth-heading">Akses Admin</h2>
+        <details id="auth-details" class="auth-details" open>
+          <summary>Login atau tempel token JWT</summary>
+          <div class="auth-body">
+            <form id="login-form" class="stack-form" aria-label="Login admin" novalidate>
+              <div class="field">
+                <label for="login-email">Email</label>
+                <input
+                  type="email"
+                  id="login-email"
+                  name="email"
+                  autocomplete="username"
+                  autocorrect="off"
+                  autocapitalize="none"
+                  spellcheck="false"
+                  placeholder="admin@gmail.com"
+                >
+              </div>
+
+              <div class="field">
+                <label for="login-password">Password</label>
+                <input
+                  type="password"
+                  id="login-password"
+                  name="password"
+                  autocomplete="current-password"
+                  placeholder="Masukkan password"
+                >
+              </div>
+
+              <button type="submit" id="login-submit-btn" class="btn-primary">Masuk</button>
+            </form>
+
+            <form id="token-form" class="stack-form token-form" aria-label="Simpan token JWT manual" novalidate>
+              <div class="field">
+                <label for="manual-token">Atau tempel token JWT</label>
+                <input
+                  type="text"
+                  id="manual-token"
+                  name="token"
+                  autocomplete="off"
+                  autocorrect="off"
+                  autocapitalize="none"
+                  spellcheck="false"
+                  placeholder="Tempel token JWT dari Postman"
+                >
+              </div>
+              <div class="button-row">
+                <button type="submit" id="save-token-btn" class="btn-secondary">Simpan Token</button>
+                <button type="button" id="clear-token-btn" class="btn-ghost">Hapus Token</button>
+              </div>
+            </form>
+
+            <p id="auth-feedback" class="feedback" role="status" aria-live="polite" hidden></p>
+          </div>
+        </details>
+      </section>
+
+      <section id="book-form-section" class="card" aria-labelledby="book-form-heading">
+        <h2 id="book-form-heading">Tambah Buku</h2>
+        <p class="section-hint">Butuh token admin untuk menyimpan buku ke database.</p>
+
+        <form id="book-form" class="stack-form" aria-labelledby="book-form-heading" novalidate>
+          <div class="field">
+            <label for="title">Judul Buku</label>
+            <input
+              type="text"
+              id="title"
+              name="title"
+              aria-describedby="error-title"
+              placeholder="Contoh: Laskar Pelangi"
+            >
+            <p id="error-title" class="field-error" role="alert"></p>
+          </div>
+
+          <div class="field">
+            <label for="author">Penulis</label>
+            <input
+              type="text"
+              id="author"
+              name="author"
+              aria-describedby="error-author"
+              placeholder="Contoh: Andrea Hirata"
+            >
+            <p id="error-author" class="field-error" role="alert"></p>
+          </div>
+
+          <p id="form-feedback" class="feedback" role="status" aria-live="polite" hidden></p>
+
+          <button type="submit" id="book-submit-btn" class="btn-primary">Simpan Buku</button>
+        </form>
+      </section>
+    </div>
+
+    <section id="catalog-section" class="card catalog-card" aria-labelledby="catalog-heading">
+      <div class="catalog-header">
+        <div>
+          <h2 id="catalog-heading">Daftar Buku</h2>
+          <p id="book-count" class="catalog-meta">Memuat daftar...</p>
+        </div>
+        <button type="button" id="refresh-btn" class="btn-ghost">Muat Ulang</button>
+      </div>
+
+      <div id="status-message" class="status-banner" role="status" aria-live="polite" hidden></div>
+
+      <ul id="book-list" class="book-list"></ul>
+    </section>
+  </main>
+</body>
+</html>
