@@ -25,13 +25,32 @@ class BookController extends Controller
 
     public function store(StoreBookRequest $request)
     {
-        $book = Book::create($request->validated());
+        $validated = $request->validated();
+
+        // Tangkap dan simpan file gambar ke folder storage
+        if ($request->hasFile('file_path')) {
+            $validated['file_path'] = $request->file('file_path')->store('books', 'public');
+        }
+
+        $book = Book::create($validated);
+
+        // Mengambil nilai bawaan (is_available = true) dari database
+        $book->refresh();
+
         return (new BookResource($book))->response()->setStatusCode(201);
     }
 
     public function update(StoreBookRequest $request, Book $book)
     {
-        $book->update($request->validated());
+        $validated = $request->validated();
+
+        // PERBAIKAN: Tangkap dan simpan file gambar baru ke folder storage saat update
+        if ($request->hasFile('file_path')) {
+            $validated['file_path'] = $request->file('file_path')->store('books', 'public');
+        }
+
+        $book->update($validated);
+
         return new BookResource($book);
     }
 

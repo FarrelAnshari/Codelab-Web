@@ -20,8 +20,9 @@ class StoreBookRequest extends FormRequest
         $isPatch = $this->isMethod('PATCH');
 
         return [
-            'title'  => $isPatch ? 'sometimes|string|max:255' : 'required|string|max:255',
-            'author' => $isPatch ? 'sometimes|string|max:255' : 'required|string|max:255',
+            'title'     => $isPatch ? 'sometimes|string|max:255' : 'required|string|max:255',
+            'author'    => $isPatch ? 'sometimes|string|max:255' : 'required|string|max:255',
+            'file_path' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:10240',
         ];
     }
 
