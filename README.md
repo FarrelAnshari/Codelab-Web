@@ -1,93 +1,88 @@
-# CODELAB-4-WEB — REST API Peminjaman Buku Perpustakaan
+# Sistem Perpustakaan — Laravel REST API & Frontend Integrasi (Modul 4–6)
 
-Repository ini berisi starter project REST API sistem perpustakaan menggunakan Laravel. Tugas codelab ini adalah melengkapi kemampuan API agar anggota perpustakaan (Member) dapat meminjam dan mengembalikan buku (Book) melalui endpoint yang disediakan.
+Proyek ini merupakan implementasi lengkap sistem perpustakaan dari **Modul 4** (REST API CRUD & peminjaman buku), **Modul 5** (JWT Auth, RBAC Admin/User, File Upload), hingga **Modul 6** (Integrasi Frontend HTML/CSS/Vanilla JS dengan `apiFetch` dan konfigurasi CORS).
 
-## Requirement
+## Teknologi yang Digunakan
 
-- PHP 8.2 atau lebih tinggi
-- Composer
-- MySQL (aktif via Laragon/XAMPP)
+- **Backend**: PHP 8.2+, Laravel 12, MySQL, `php-open-source-saver/jwt-auth`
+- **Frontend**: HTML5, CSS3, Vanilla JavaScript (`fetch` + `apiFetch`)
 
-## Setup Awal
+## Struktur Folder Utama
 
-Jalankan langkah berikut secara berurutan setelah clone repository:
+- `app/` — Controller (`AuthController`, `BookController`, `MemberController`), Middleware (`CheckRole`), Model (`User`, `Book`, `Member`), Form Request, dan API Resource
+- `config/` — Konfigurasi Laravel termasuk `auth.php`, `jwt.php`, dan `cors.php`
+- `database/` — Migration (`books`, `members`, `role`, `file_path`) dan Seeder (`MemberSeeder`, `AdminSeeder`)
+- `routes/` — Definisi route API (`api.php`) dan Web (`web.php`)
+- `frontend/` — Antarmuka web statis (`index.html`, `style.css`, `app.js`)
 
-```bash
-git clone https://github.com/nisrinan/CODELAB-4-WEB.git
-cd CODELAB-4-WEB
-composer install
-cp .env.example .env
-php artisan key:generate
-```
+## Instalasi & Menjalankan Backend
 
-Sesuaikan konfigurasi database di file `.env` (DB_DATABASE, DB_USERNAME, DB_PASSWORD), lalu jalankan:
+1. Clone repository dan masuk ke folder proyek:
+   ```bash
+   git clone https://github.com/FarrelAnshari/Codelab-Web.git
+   cd Codelab-Web
+   ```
+2. Install dependency PHP dan siapkan `.env`:
+   ```bash
+   composer install
+   cp .env.example .env
+   php artisan key:generate
+   php artisan jwt:secret
+   ```
+3. Sesuaikan konfigurasi database MySQL di `.env` (`DB_CONNECTION=mysql`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`).
+4. Jalankan migration, seeder, dan symbolic link storage:
+   ```bash
+   php artisan migrate --seed
+   php artisan db:seed --class=AdminSeeder
+   php artisan storage:link
+   php artisan config:clear
+   ```
+5. Jalankan server Laravel:
+   ```bash
+   php artisan serve
+   ```
+   Backend berjalan di `http://127.0.0.1:8000`.
 
-```bash
-php artisan migrate --seed
-```
+## Konfigurasi CORS (`config/cors.php`)
 
-Perintah ini akan membuat seluruh struktur table sekaligus mengisi data dummy member melalui seeder yang sudah disiapkan. Data dummy ini diperlukan karena endpoint borrow-book dan return-book membutuhkan `{id}` member yang valid — tanpa seeder, tabel members masih kosong dan tidak ada ID yang bisa dites.
-
-Jalankan development server:
-
-```bash
-php artisan serve
-```
-
-## Tugas yang Harus Dilengkapi
-
-Beberapa bagian kode telah dibuat dalam bentuk rumpang, ditandai komentar `TODO`. Lengkapi bagian yang masih rumpang tersebut menggunakan konsep Eloquent ORM, Relationship, dan API Resource.
-
-**Perhatian:** `routes/api.php` yang tersedia saat ini hanya mendaftarkan `Route::apiResource()` untuk `books` dan `members`. Method `borrowBook()` dan `returnBook()` di `MemberController` tidak akan bisa diakses tanpa route tambahan. Tambahkan route berikut secara manual:
+Agar browser mengizinkan request dari frontend, pastikan `allowed_origins` di `config/cors.php` sudah mencakup origin frontend yang digunakan (misalnya Live Server):
 
 ```php
-Route::post('/members/{member}/borrow-book', [MemberController::class, 'borrowBook']);
-Route::patch('/members/{member}/return-book/{book}', [MemberController::class, 'returnBook']);
+'allowed_origins' => [
+    'http://127.0.0.1:5500',
+    'http://localhost:5500',
+    'http://127.0.0.1:3000',
+    'http://localhost:3000',
+    'http://localhost:5173',
+    'http://127.0.0.1:5173',
+],
 ```
 
-## Referensi Kode yang Sudah Lengkap
-
-Gunakan file-file berikut sebagai contoh format penulisan (tidak perlu diubah):
-
-| File | Kegunaan sebagai referensi |
-|---|---|
-| `app/Models/Book.php` | Penulisan relasi belongsTo |
-| `app/Http/Controllers/BookController.php` | CRUD Controller standar |
-| `app/Http/Requests/StoreBookRequest.php` | Form Request dengan aturan berbeda untuk POST/PATCH |
-| `app/Http/Resources/BookResource.php` | Format API Resource dengan whenLoaded |
-
-## Pengujian (Postman)
-
-Jika implementasi dilakukan dengan benar, alur pengujian berikut harus berjalan sesuai ekspektasi:
-
-| Method | Endpoint | Body | Hasil yang Diharapkan |
-|---|---|---|---|
-| POST | `/api/members/{id}/borrow-book` | `{ "book_id": 1 }` | Buku berhasil dipinjam, `is_available` menjadi `false` |
-| GET | `/api/members/{id}` | - | Menampilkan data member beserta daftar buku yang sedang dipinjam |
-| PATCH | `/api/members/{id}/return-book/{book_id}` | - | Buku berhasil dikembalikan, `is_available` menjadi `true`, `member_id` menjadi `null` |
-
-Gunakan `php artisan route:list` untuk memverifikasi seluruh route sudah terdaftar dengan benar sebelum pengujian.
-
-## Troubleshooting
-
-**Data member duplikat setelah migrate --seed dijalankan berkali-kali**
-
-Jika perlu mengulang setup dari awal, gunakan perintah berikut, bukan `migrate --seed` saja:
-
-```bash
-php artisan migrate:fresh --seed
-```
-
-Perintah ini akan menghapus seluruh table dan data terlebih dahulu sebelum diisi ulang dari nol, sehingga tidak ada data dummy yang dobel.
-
-**Route borrowBook/returnBook mengembalikan 404**
-
-Pastikan route tambahan (lihat bagian Tugas yang Harus Dilengkapi) sudah didaftarkan di `routes/api.php`, lalu cek dengan `php artisan route:list` untuk memastikan route benar-benar terbaca.
-
-**Perubahan pada file .env tidak terlihat efeknya**
-
-Bersihkan cache konfigurasi dengan:
+Jika mengubah `config/cors.php`, jalankan:
 
 ```bash
 php artisan config:clear
 ```
+
+## Menjalankan Frontend (Modul 6)
+
+1. Pastikan backend berjalan di `http://127.0.0.1:8000`.
+2. Buka `frontend/index.html` menggunakan ekstensi **Live Server** di VS Code / Antigravity (`http://127.0.0.1:5500/frontend/index.html`).
+3. Untuk mencoba fitur Admin (`POST /api/books` dan `DELETE /api/books/{id}`), login di panel **Akses Admin** menggunakan akun admin dari `AdminSeeder` (`admin@gmail.com` / `11223344`) atau tempelkan token JWT yang valid.
+
+## Dokumentasi Endpoint API
+
+| Method | Endpoint | Auth | Role | Deskripsi |
+|---|---|---|---|---|
+| POST | `/api/auth/register` | Tidak | Public | Mendaftarkan akun pengguna baru (`role: user`) |
+| POST | `/api/auth/login` | Tidak | Public | Login dan mengembalikan token JWT |
+| GET | `/api/auth/me` | Ya (Bearer) | Semua login | Menampilkan profil pengguna aktif |
+| POST | `/api/auth/logout` | Ya (Bearer) | Semua login | Mengakhiri sesi dan meng-invalidate token JWT |
+| GET | `/api/books` | Tidak | Public | Menampilkan daftar buku |
+| GET | `/api/books/{id}` | Tidak | Public | Menampilkan detail satu buku |
+| POST | `/api/books` | Ya (Bearer) | Admin | Menambahkan buku baru (mendukung JSON maupun upload `file_path`) |
+| PUT/PATCH | `/api/books/{id}` | Ya (Bearer) | Admin | Mengubah data buku |
+| DELETE | `/api/books/{id}` | Ya (Bearer) | Admin | Menghapus data buku |
+| GET/POST/PUT/PATCH/DELETE | `/api/members` | Ya (Bearer) | Admin | CRUD data member |
+| POST | `/api/members/{member}/borrow-book` | Ya (Bearer) | Admin | Meminjam buku untuk member |
+| PATCH | `/api/members/{member}/return-book/{book}` | Ya (Bearer) | Admin | Mengembalikan buku yang dipinjam |
