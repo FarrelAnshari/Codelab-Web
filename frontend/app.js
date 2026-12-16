@@ -208,6 +208,219 @@ async function handleLogout() {
   }
 }
 
+function clearFieldErrors(form) {
+  form.querySelectorAll('[id^="error-"]').forEach((el) => {
+    el.textContent = '';
+  });
+
+  form.querySelectorAll('[aria-invalid="true"]').forEach((input) => {
+    input.removeAttribute('aria-invalid');
+  });
+}
+
+function showFieldErrors(form, errors = {}) {
+  let firstInvalidInput = null;
+
+  Object.entries(errors).forEach(([field, messages]) => {
+    const errorEl = form.querySelector(`#error-${field}`);
+    const inputEl = form.querySelector(`[name="${field}"]`);
+    const firstMessage = Array.isArray(messages) ? messages[0] : String(messages);
+
+    if (errorEl) {
+      errorEl.textContent = firstMessage;
+    }
+
+    if (inputEl) {
+      inputEl.setAttribute('aria-invalid', 'true');
+      if (!firstInvalidInput) {
+        firstInvalidInput = inputEl;
+      }
+    }
+  });
+
+  if (firstInvalidInput) {
+    firstInvalidInput.focus();
+  }
+}
+
+function renderBooks(books) {
+  const listEl = document.querySelector('#book-list');
+  const countEl = document.querySelector('#book-count');
+
+  if (!listEl || !countEl) return;
+
+  listEl.replaceChildren();
+  countEl.textContent = `${books.length} buku ditemukan`;
+
+  if (books.length === 0) {
+    const emptyItem = document.createElement('li');
+    emptyItem.className = 'empty-state';
+    emptyItem.textContent = 'Belum ada buku di katalog. Tambahkan buku pertama melalui form di samping.';
+    listEl.appendChild(emptyItem);
+    return;
+  }
+
+  books.forEach((book) => {
+    const item = document.createElement('li');
+    item.className = 'book-card';
+
+    const info = document.createElement('div');
+    info.className = 'book-info';
+
+    const titleEl = document.createElement('h3');
+    titleEl.className = 'book-title';
+    titleEl.textContent = book.title || 'Tanpa Judul';
+
+    const authorEl = document.createElement('p');
+    authorEl.className = 'book-author';
+    authorEl.textContent = `Penulis: ${book.author || '-'}`;
+
+    info.append(titleEl, authorEl);
+
+    const actions = document.createElement('div');
+    actions.className = 'book-actions';
+
+    const statusPill = document.createElement('span');
+    statusPill.className = 'availability-pill';
+    const isAvailable = Boolean(book.is_available);
+    statusPill.dataset.available = String(isAvailable);
+    statusPill.textContent = isAvailable ? 'Tersedia' : 'Dipinjam';
+
+    const deleteBtn = document.createElement('button');
+    deleteBtn.type = 'button';
+    deleteBtn.className = 'btn-danger';
+    deleteBtn.textContent = 'Hapus';
+    deleteBtn.setAttribute('aria-label', `Hapus buku ${book.title || ''}`.trim());
+    deleteBtn.addEventListener('click', () => deleteBook(book.id, book.title));
+
+    actions.append(statusPill, deleteBtn);
+    item.append(info, actions);
+    listEl.appendChild(item);
+  });
+}
+
+async function getBooks({ preserveStatus = false } = {}) {
+  const statusEl = document.querySelector('#status-message');
+  const countEl = document.querySelector('#book-count');
+
+  if (!preserveStatus) {
+    showFeedback(statusEl, 'Memuat data...', 'loading');
+  }
+  if (countEl) {
+    countEl.textContent = 'Memuat data...';
+  }
+
+  try {
+    const result = await apiFetch('/books');
+    const books = Array.isArray(result?.data) ? result.data : [];
+
+    if (!preserveStatus) {
+      showFeedback(statusEl, '');
+    }
+    renderBooks(books);
+  } catch (error) {
+    if (countEl) {
+      countEl.textContent = 'Gagal memuat katalog';
+    }
+    showFeedback(
+      statusEl,
+      `Gagal memuat data: ${error.message} Pastikan server Laravel berjalan di http://127.0.0.1:8000 dan CORS sudah dikonfigurasi.`,
+      'error'
+    );
+  }
+}
+
+async function submitBook(event) {
+  event.preventDefault();
+
+  const form = event.target;
+  const submitBtn = form.querySelector('#book-submit-btn');
+  const feedbackEl = document.querySelector('#form-feedback');
+
+  clearFieldErrors(form);
+  showFeedback(feedbackEl, '');
+
+  submitBtn.disabled = true;
+  submitBtn.textContent = 'Menyimpan...';
+
+  const payload = {
+    title: form.title.value.trim(),
+    author: form.author.value.trim(),
+  };
+
+  try {
+    await apiFetch('/books', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+
+    form.reset();
+    showFeedback(feedbackEl, 'Buku berhasil ditambahkan ke katalog.', 'success');
+    await getBooks({ preserveStatus: true });
+  } catch (error) {
+    if (error.status === 422) {
+      showFieldErrors(form, error.body?.errors || {});
+      showFeedback(feedbackEl, 'Periksa kembali kolom yang masih salah.', 'error');
+    } else if (error.status === 403) {
+      showFeedback(
+        feedbackEl,
+        'Akses ditolak (403): hanya akun admin yang dapat menambah buku.',
+        'error'
+      );
+    } else if (error.status === 401) {
+      showFeedback(
+        feedbackEl,
+        'Belum login atau sesi berakhir (401). Silakan login sebagai admin terlebih dahulu.',
+        'error'
+      );
+    } else {
+      showFeedback(feedbackEl, `Gagal menyimpan buku: ${error.message}`, 'error');
+    }
+  } finally {
+    submitBtn.disabled = false;
+    submitBtn.textContent = 'Simpan Buku';
+  }
+}
+
+async function deleteBook(bookId, bookTitle) {
+  const label = bookTitle ? `"${bookTitle}"` : 'ini';
+  const confirmed = confirm(`Yakin ingin menghapus buku ${label}? Tindakan ini tidak dapat dibatalkan.`);
+  if (!confirmed) {
+    return;
+  }
+
+  const statusEl = document.querySelector('#status-message');
+
+  try {
+    await apiFetch(`/books/${bookId}`, { method: 'DELETE' });
+    showFeedback(statusEl, 'Buku berhasil dihapus dari katalog.', 'success');
+    await getBooks({ preserveStatus: true });
+  } catch (error) {
+    if (error.status === 403) {
+      showFeedback(
+        statusEl,
+        'Akses ditolak (403): hanya akun admin yang dapat menghapus buku.',
+        'error'
+      );
+    } else if (error.status === 404) {
+      showFeedback(
+        statusEl,
+        'Buku tidak ditemukan (404), kemungkinan sudah dihapus sebelumnya.',
+        'error'
+      );
+      await getBooks({ preserveStatus: true });
+    } else if (error.status === 401) {
+      showFeedback(
+        statusEl,
+        'Belum login atau sesi berakhir (401). Silakan login sebagai admin untuk menghapus buku.',
+        'error'
+      );
+    } else {
+      showFeedback(statusEl, `Gagal menghapus buku: ${error.message}`, 'error');
+    }
+  }
+}
+
 document.addEventListener('DOMContentLoaded', () => {
   updateAuthUI();
 
@@ -215,4 +428,20 @@ document.addEventListener('DOMContentLoaded', () => {
   document.querySelector('#token-form')?.addEventListener('submit', handleManualTokenSave);
   document.querySelector('#clear-token-btn')?.addEventListener('click', handleClearToken);
   document.querySelector('#logout-btn')?.addEventListener('click', handleLogout);
+
+  const bookForm = document.querySelector('#book-form');
+  bookForm?.addEventListener('submit', submitBook);
+  bookForm?.querySelectorAll('input').forEach((input) => {
+    input.addEventListener('input', () => {
+      const errorEl = bookForm.querySelector(`#error-${input.name}`);
+      if (errorEl) {
+        errorEl.textContent = '';
+      }
+      input.removeAttribute('aria-invalid');
+    });
+  });
+
+  document.querySelector('#refresh-btn')?.addEventListener('click', () => getBooks());
+
+  getBooks();
 });
