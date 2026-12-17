@@ -162,26 +162,70 @@ async function handleLogin(event) {
   }
 }
 
-function handleManualTokenSave(event) {
+async function handleManualTokenSave(event) {
   event.preventDefault();
 
   const form = event.target;
+  const saveBtn = form.querySelector('#save-token-btn');
   const feedbackEl = document.querySelector('#auth-feedback');
-  const rawToken = form.token.value.trim().replace(/^Bearer\s+/i, '');
+  const rawToken = form.token.value
+    .trim()
+    .replace(/^["']|["']$/g, '')
+    .replace(/^Bearer\s+/i, '')
+    .trim();
 
   if (!rawToken) {
     showFeedback(feedbackEl, 'Tempelkan token JWT terlebih dahulu sebelum menyimpan.', 'error');
     return;
   }
 
-  localStorage.setItem('token', rawToken);
-  localStorage.removeItem('userRole');
-  localStorage.removeItem('userName');
-  localStorage.removeItem('userEmail');
+  showFeedback(feedbackEl, '');
+  if (saveBtn) {
+    saveBtn.disabled = true;
+    saveBtn.textContent = 'Memverifikasi...';
+  }
 
-  form.reset();
-  updateAuthUI();
-  showFeedback(feedbackEl, 'Token JWT berhasil disimpan ke localStorage.', 'success');
+  localStorage.setItem('token', rawToken);
+
+  try {
+    const result = await apiFetch('/auth/me');
+    const user = result?.user || {};
+    const role = user.role || 'user';
+
+    localStorage.setItem('userRole', role);
+    localStorage.setItem('userName', user.name || '');
+    localStorage.setItem('userEmail', user.email || '');
+
+    form.reset();
+    updateAuthUI();
+
+    if (role === 'admin') {
+      showFeedback(
+        feedbackEl,
+        `Token valid! Login sebagai ${user.name || 'Admin'} (role: admin).`,
+        'success'
+      );
+    } else {
+      showFeedback(
+        feedbackEl,
+        `Token valid sebagai ${user.name || user.email || 'User'} (role: ${role}). Role non-admin akan mendapat 403 saat tambah/hapus buku.`,
+        'info'
+      );
+    }
+  } catch (error) {
+    if (error.status === 401) {
+      showFeedback(feedbackEl, 'Token JWT tidak valid atau sudah kedaluwarsa (401).', 'error');
+    } else {
+      clearAuthStorage();
+      updateAuthUI();
+      showFeedback(feedbackEl, `Gagal memverifikasi token: ${error.message}`, 'error');
+    }
+  } finally {
+    if (saveBtn) {
+      saveBtn.disabled = false;
+      saveBtn.textContent = 'Simpan Token';
+    }
+  }
 }
 
 function handleClearToken() {
